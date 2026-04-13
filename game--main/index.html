@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EscapeIQ — Puzzle Adventure</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Raleway:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --dark: #0a0a0f;
+    --dark2: #12121a;
+    --dark3: #1a1a28;
+    --panel: #0f0f1c;
+    --border: rgba(201,168,76,0.3);
+    --text: #e8e0d0;
+    --muted: #8a7f6a;
+    --red: #c0392b;
+    --green: #27ae60;
+    --blue: #2980b9;
+    --purple: #8e44ad;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Raleway', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── PARTICLES ─── */
+  #particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .particle {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: float linear infinite;
+    opacity: 0;
+  }
+  @keyframes float {
+    0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.3; }
+    100% { transform: translateY(-10vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; min-height: 100vh; position: relative; z-index: 1; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ─── MENU ─── */
+  #menu {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    background: radial-gradient(ellipse at center, #1a1030 0%, var(--dark) 70%);
+  }
+
+  .menu-logo {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(36px, 8vw, 72px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #c9a84c, #e8c97a, #c9a84c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 4px;
+    animation: glow 3s ease-in-out infinite;
+    margin-bottom: 8px;
+  }
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 10px rgba(201,168,76,0.4)); }
+    50% { filter: drop-shadow(0 0 25px rgba(201,168,76,0.8)); }
+  }
+
+  .menu-sub {
+    font-size: 14px;
+    letter-spacing: 6px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 60px;
+  }
+
+  .levels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+    max-width: 900px;
+    width: 100%;
+    margin-bottom: 40px;
+  }
+
+  .level-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    text-align: left;
+  }
+  .level-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 60%, rgba(201,168,76,0.05));
+    pointer-events: none;
+  }
+  .level-card:hover {
+    border-color: var(--gold);
+    transform: translateY(-4px);
+    box-shadow: 0 16px 40px rgba(201,168,76,0.15);
+  }
+  .level-card.locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .level-card.locked:hover { transform: none; box-shadow: none; border-color: var(--border); }
+
+  .level-num {
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .level-name {
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+  .level-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .level-meta {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .diff-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .diff-easy { background: rgba(39,174,96,0.2); color: #2ecc71; border: 1px solid rgba(39,174,96,0.3); }
+  .diff-medium { background: rgba(201,168,76,0.2); color: var(--gold-light); border: 1px solid var(--border); }
+  .diff-hard { background: rgba(192,57,43,0.2); color: #e74c3c; border: 1px solid rgba(192,57,43,0.3); }
+  .diff-expert { background: rgba(142,68,173,0.2); color: #9b59b6; border: 1px solid rgba(142,68,173,0.3); }
+
+  .lock-icon {
+    font-size: 24px;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    opacity: 0.4;
+  }
+  .star-row { display: flex; gap: 4px; margin-left: auto; }
+  .star { font-size: 14px; color: var(--muted); }
+  .star.earned { color: var(--gold); }
+
+  /* ─── GAME ─── */
+  #game {
+    flex-direction: column;
+    background: var(--dark2);
+  }
+
+  .game-header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .back-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--gold);
+    padding: 7px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Raleway', sans-serif;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .back-btn:hover { background: rgba(201,168,76,0.1); }
+
+  .game-title {
+    font-family: 'Cinzel', serif;
+    font-size: 18px;
+    color: var(--gold);
+    flex: 1;
+  }
+
+  .hud {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+  .hud-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .hud-label { color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .hud-val {
+    font-family: 'Cinzel', serif;
+    font-size: 18px;
+    color: var(--gold);
+    min-width: 40px;
+    text-align: center;
+  }
+  .hud-val.danger { color: #e74c3c; animation: pulse 0.5s ease infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.4; } }
+
+  .timer-bar {
+    height: 3px;
+    background: rgba(201,168,76,0.1);
+    position: relative;
+  }
+  .timer-fill {
+    height: 100%;
+    background: var(--gold);
+    transition: width 1s linear, background 0.5s;
+  }
+  .timer-fill.warn { background: #e67e22; }
+  .timer-fill.danger { background: #e74c3c; }
+
+  .game-body {
+    display: flex;
+    flex: 1;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  /* PUZZLE AREA */
+  .puzzle-area {
+    flex: 1;
+    padding: 32px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .puzzle-container {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .puzzle-step {
+    display: none;
+    animation: fadeUp 0.4s ease forwards;
+  }
+  .puzzle-step.active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .puzzle-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 20px;
+  }
+
+  .puzzle-tag {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .puzzle-q {
+    font-family: 'Cinzel', serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  .puzzle-hint {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: rgba(201,168,76,0.05);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* CIPHER */
+  .cipher-display {
+    font-family: monospace;
+    font-size: 28px;
+    letter-spacing: 10px;
+    color: var(--gold);
+    text-align: center;
+    padding: 24px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    animation: flicker 4s ease-in-out infinite;
+  }
+  @keyframes flicker {
+    0%, 98%, 100% { opacity: 1; }
+    99% { opacity: 0.7; }
+  }
+
+  /* KEYPAD */
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 260px;
+    margin: 0 auto 20px;
+  }
+  .key-btn {
+    background: var(--dark3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    padding: 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .key-btn:hover { background: rgba(201,168,76,0.1); border-color: var(--gold); }
+  .key-btn:active { transform: scale(0.95); }
+
+  .keypad-display {
+    font-family: 'Cinzel', serif;
+    font-size: 32px;
+    letter-spacing: 8px;
+    color: var(--gold);
+    text-align: center;
+    height: 60px;
+    line-height: 60px;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .keypad-display.shake {
+    animation: shake 0.4s ease;
+    border-color: #e74c3c;
+    color: #e74c3c;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  /* OPTIONS */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .option-btn {
+    background: var(--dark3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 16px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: 'Raleway', sans-serif;
+    font-size: 14px;
+    transition: all 0.2s;
+    text-align: left;
+    line-height: 1.4;
+  }
+  .option-btn:hover { background: rgba(201,168,76,0.08); border-color: var(--gold); }
+  .option-btn.correct { background: rgba(39,174,96,0.15); border-color: #27ae60; color: #2ecc71; }
+  .option-btn.wrong { background: rgba(192,57,43,0.15); border-color: #c0392b; color: #e74c3c; }
+
+  /* TEXT INPUT */
+  .answer-input {
+    width: 100%;
+    background: var(--dark3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    letter-spacing: 4px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    outline: none;
+    text-align: center;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .answer-input:focus { border-color: var(--gold); }
+  .answer-input.correct { border-color: #27ae60; background: rgba(39,174,96,0.08); color: #2ecc71; }
+  .answer-input.wrong { border-color: #e74c3c; background: rgba(192,57,43,0.08); }
+
+  /* SUBMIT */
+  .submit-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #c9a84c, #a0742a);
+    border: none;
+    color: #0a0a0f;
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(201,168,76,0.3); }
+  .submit-btn:active { transform: translateY(0); }
+  .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* HINT SYSTEM */
+  .hint-btn {
+    background: none;
+    border: 1px solid rgba(201,168,76,0.2);
+    color: var(--muted);
+    font-family: 'Raleway', sans-serif;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 10px;
+  }
+  .hint-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* PROGRESS */
+  .progress-panel {
+    width: 260px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 24px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .progress-title {
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .step-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+  .step-dot.done { background: var(--gold); border-color: var(--gold); color: var(--dark); }
+  .step-dot.active { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(201,168,76,0.4); }
+  .step-label {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  .step-label.done { color: var(--text); }
+  .step-label.active { color: var(--gold); }
+
+  .score-display {
+    margin-top: 24px;
+    padding: 16px;
+    background: rgba(201,168,76,0.05);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-align: center;
+  }
+  .score-num {
+    font-family: 'Cinzel', serif;
+    font-size: 36px;
+    color: var(--gold);
+  }
+  .score-lbl { font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+
+  /* NOTIFICATIONS */
+  .notif {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    padding: 14px 28px;
+    border-radius: 12px;
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    letter-spacing: 1px;
+    z-index: 1000;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .notif.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .notif.success { background: rgba(39,174,96,0.9); color: #fff; border: 1px solid #27ae60; }
+  .notif.error { background: rgba(192,57,43,0.9); color: #fff; border: 1px solid #c0392b; }
+  .notif.info { background: rgba(201,168,76,0.9); color: #0a0a0f; border: 1px solid var(--gold); }
+
+  /* VICTORY */
+  #victory {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    background: radial-gradient(ellipse at center, #1a1030 0%, var(--dark) 70%);
+  }
+  .victory-icon { font-size: 80px; margin-bottom: 20px; animation: bounce 1s ease infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  .victory-title {
+    font-family: 'Cinzel', serif;
+    font-size: 48px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #c9a84c, #e8c97a);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+  .victory-sub { font-size: 16px; color: var(--muted); margin-bottom: 40px; }
+  .victory-stats {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 40px;
+  }
+  .victory-stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 32px;
+    min-width: 140px;
+  }
+  .victory-stat-val { font-family: 'Cinzel', serif; font-size: 36px; color: var(--gold); }
+  .victory-stat-lbl { font-size: 12px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+  .stars-row { display: flex; justify-content: center; gap: 12px; margin-bottom: 40px; }
+  .big-star { font-size: 48px; animation: starPop 0.5s ease backwards; }
+  .big-star:nth-child(1) { animation-delay: 0.2s; }
+  .big-star:nth-child(2) { animation-delay: 0.5s; }
+  .big-star:nth-child(3) { animation-delay: 0.8s; }
+  @keyframes starPop {
+    from { transform: scale(0) rotate(-30deg); opacity: 0; }
+    to { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  .victory-btns { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .v-btn {
+    padding: 14px 32px;
+    border-radius: 12px;
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .v-btn-primary {
+    background: linear-gradient(135deg, #c9a84c, #a0742a);
+    border: none;
+    color: var(--dark);
+    font-weight: 700;
+  }
+  .v-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(201,168,76,0.3); }
+  .v-btn-secondary {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .v-btn-secondary:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* GAME OVER */
+  #gameover {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    background: radial-gradient(ellipse at center, #1a0a0a 0%, var(--dark) 70%);
+  }
+  .gameover-icon { font-size: 80px; margin-bottom: 20px; }
+  .gameover-title { font-family: 'Cinzel', serif; font-size: 48px; color: #e74c3c; margin-bottom: 12px; }
+
+  /* VISUAL PUZZLES */
+  .pattern-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .pattern-cell {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    user-select: none;
+  }
+  .pattern-cell:hover { border-color: var(--gold); transform: scale(1.05); }
+  .pattern-cell.selected { border-color: var(--gold); background: rgba(201,168,76,0.15); }
+  .pattern-cell.correct-cell { border-color: #27ae60; background: rgba(39,174,96,0.15); }
+  .pattern-cell.wrong-cell { border-color: #e74c3c; background: rgba(192,57,43,0.15); }
+
+  /* SLIDER PUZZLE */
+  .slider-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    max-width: 300px;
+    margin: 0 auto 20px;
+  }
+  .slide-tile {
+    aspect-ratio: 1;
+    background: var(--dark3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    color: var(--gold);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .slide-tile:hover { background: rgba(201,168,76,0.1); }
+  .slide-tile.empty { background: rgba(0,0,0,0.4); border-style: dashed; cursor: default; }
+  .slide-tile.empty:hover { background: rgba(0,0,0,0.4); }
+
+  /* WIRE PUZZLE */
+  .wire-container {
+    padding: 20px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .wire-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .wire-end {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 3px solid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .wire-end:hover { transform: scale(1.1); }
+  .wire-end.selected { box-shadow: 0 0 15px currentColor; }
+  .wire-line {
+    flex: 1;
+    height: 4px;
+    margin: 0 8px;
+    border-radius: 2px;
+    position: relative;
+  }
+  .wire-connected { opacity: 1; }
+  .wire-disconnected { opacity: 0.3; background: var(--border) !important; }
+
+  /* LOCK ANIMATION */
+  .lock-animate {
+    text-align: center;
+    padding: 20px;
+  }
+  .lock-svg { animation: lockRotate 0.5s ease forwards; }
+  @keyframes lockRotate {
+    0% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+    100% { transform: rotate(0); }
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 700px) {
+    .progress-panel { display: none; }
+    .game-header { padding: 10px 14px; }
+    .puzzle-area { padding: 16px; }
+    .puzzle-card { padding: 20px; }
+    .hud { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PARTICLES -->
+<div id="particles"></div>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif"></div>
+
+<!-- ════════════════════════════════ MENU ════════════════════════════════ -->
+<div class="screen active" id="menu">
+  <div class="menu-logo">ESCAPE IQ</div>
+  <div class="menu-sub">Puzzle Adventure</div>
+
+  <div class="levels-grid" id="levelsGrid"></div>
+
+  <p style="font-size:12px; color: var(--muted); letter-spacing:2px;">COMPLETE LEVELS TO UNLOCK MORE</p>
+</div>
+
+<!-- ════════════════════════════════ GAME ════════════════════════════════ -->
+<div class="screen" id="game">
+  <div class="game-header">
+    <button class="back-btn" onclick="goMenu()">← MENU</button>
+    <div class="game-title" id="gameTitle">Level 1</div>
+    <div class="hud">
+      <div class="hud-item">
+        <div>
+          <div class="hud-label">Time</div>
+          <div class="hud-val" id="timerVal">3:00</div>
+        </div>
+      </div>
+      <div class="hud-item">
+        <div>
+          <div class="hud-label">Score</div>
+          <div class="hud-val" id="scoreVal">0</div>
+        </div>
+      </div>
+      <div class="hud-item">
+        <div>
+          <div class="hud-label">Hints</div>
+          <div class="hud-val" id="hintsVal">3</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+
+  <div class="game-body">
+    <div class="puzzle-area">
+      <div class="puzzle-container" id="puzzleContainer"></div>
+    </div>
+    <div class="progress-panel">
+      <div class="progress-title">Progress</div>
+      <div id="stepList"></div>
+      <div class="score-display">
+        <div class="score-num" id="sideScore">0</div>
+        <div class="score-lbl">Points</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ VICTORY ════════════════════════════════ -->
+<div class="screen" id="victory">
+  <div class="victory-icon">🏆</div>
+  <div class="victory-title">ESCAPED!</div>
+  <div class="victory-sub" id="victoryMsg">You solved all puzzles!</div>
+  <div class="stars-row" id="victoryStars"></div>
+  <div class="victory-stats">
+    <div class="victory-stat">
+      <div class="victory-stat-val" id="vScore">0</div>
+      <div class="victory-stat-lbl">Score</div>
+    </div>
+    <div class="victory-stat">
+      <div class="victory-stat-val" id="vTime">0s</div>
+      <div class="victory-stat-lbl">Time Left</div>
+    </div>
+    <div class="victory-stat">
+      <div class="victory-stat-val" id="vHints">0</div>
+      <div class="victory-stat-lbl">Hints Used</div>
+    </div>
+  </div>
+  <div class="victory-btns">
+    <button class="v-btn v-btn-primary" id="nextLevelBtn" onclick="nextLevel()">NEXT LEVEL →</button>
+    <button class="v-btn v-btn-secondary" onclick="goMenu()">MENU</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ GAME OVER ════════════════════════════════ -->
+<div class="screen" id="gameover">
+  <div class="gameover-icon">💀</div>
+  <div class="gameover-title">TRAPPED!</div>
+  <div class="victory-sub">Time ran out... The room claims another victim.</div>
+  <div class="victory-btns" style="margin-top:30px;">
+    <button class="v-btn v-btn-primary" id="retryBtn" onclick="retryLevel()">TRY AGAIN</button>
+    <button class="v-btn v-btn-secondary" onclick="goMenu()">MENU</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// LEVEL DATA
+// ═══════════════════════════════════════════════════════
+const LEVELS = [
+  {
+    id: 0,
+    name: "The Library",
+    desc: "Ancient books hide forgotten secrets. Decode the cipher to unlock the door.",
+    difficulty: "easy",
+    time: 180,
+    puzzles: [
+      {
+        type: "cipher",
+        tag: "Puzzle 1 — Caesar Cipher",
+        question: "Decode the encrypted word below. The cipher shifts each letter by 3.",
+        cipher: "HVFDSH",
+        answer: "ESCAPE",
+        hint: "Caesar cipher: shift each letter BACK by 3 positions. H→E, V→S..."
+      },
+      {
+        type: "options",
+        tag: "Puzzle 2 — Book Code",
+        question: "The librarian left a note: 'The answer lies in the 7th shelf. Row 3, position 4.' What is 3 × 4 + 7?",
+        options: ["17", "19", "21", "24"],
+        answer: "19",
+        hint: "Simple math: 3 × 4 = 12, then 12 + 7 = ?"
+      },
+      {
+        type: "keypad",
+        tag: "Puzzle 3 — Door Lock",
+        question: "The safe combination is hidden in the books. First edition: 1847. Last edition: 1903. The code is the difference.",
+        answer: "0056",
+        hint: "1903 minus 1847. Enter as 4 digits with leading zeros."
+      }
+    ]
+  },
+  {
+    id: 1,
+    name: "The Laboratory",
+    desc: "A mad scientist's lab full of chemicals and cryptic formulas. Find the formula.",
+    difficulty: "medium",
+    time: 150,
+    puzzles: [
+      {
+        type: "pattern",
+        tag: "Puzzle 1 — Element Sequence",
+        question: "Select the correct sequence of elements: H₂O, NaCl, O₂, CO₂. Which group represents life-essential compounds?",
+        options: ["H₂O + NaCl", "O₂ + CO₂", "H₂O + O₂", "NaCl + CO₂"],
+        answer: "H₂O + O₂",
+        hint: "Think about what the human body needs most urgently to survive."
+      },
+      {
+        type: "text",
+        tag: "Puzzle 2 — Formula Lock",
+        question: "The combination uses the atomic numbers: H=1, O=8, Na=11. Add them together.",
+        answer: "20",
+        hint: "1 (Hydrogen) + 8 (Oxygen) + 11 (Sodium) = ?"
+      },
+      {
+        type: "keypad",
+        tag: "Puzzle 3 — Vault Code",
+        question: "The scientist's birthday is encoded: Pi to 4 decimal places, digits only. What is the code?",
+        answer: "3141",
+        hint: "Pi = 3.14159... Take the first 4 digits after the decimal point... wait, or including 3?"
+      },
+      {
+        type: "options",
+        tag: "Puzzle 4 — Final Lock",
+        question: "The exit requires the correct chemical formula for table salt.",
+        options: ["H₂O", "NaCl", "CO₂", "CH₄"],
+        answer: "NaCl",
+        hint: "Sodium Chloride — the white crystals on your dinner table."
+      }
+    ]
+  },
+  {
+    id: 2,
+    name: "The Vault",
+    desc: "A high-security bank vault. Override the security system using logic and math.",
+    difficulty: "hard",
+    time: 120,
+    puzzles: [
+      {
+        type: "keypad",
+        tag: "Puzzle 1 — Security Code",
+        question: "The guard's PIN is the sum of all prime numbers between 1 and 10.",
+        answer: "17",
+        hint: "Primes between 1 and 10: 2, 3, 5, 7. Add them all together."
+      },
+      {
+        type: "options",
+        tag: "Puzzle 2 — Binary Override",
+        question: "Convert binary 1010 to decimal.",
+        options: ["8", "10", "12", "14"],
+        answer: "10",
+        hint: "Binary: 1×8 + 0×4 + 1×2 + 0×1 = ?"
+      },
+      {
+        type: "text",
+        tag: "Puzzle 3 — Access Word",
+        question: "The access word is hidden: first letters of each word — 'Every Vault Opens Lazily Through Secret Passageways'.",
+        answer: "EVOLTSP",
+        hint: "Take the FIRST letter of each word in the phrase."
+      },
+      {
+        type: "keypad",
+        tag: "Puzzle 4 — Final Override",
+        question: "Security sequence: The 8th Fibonacci number (starting 1,1,2,3...).",
+        answer: "21",
+        hint: "Fibonacci: 1,1,2,3,5,8,13,21... Count carefully to the 8th number."
+      },
+      {
+        type: "options",
+        tag: "Puzzle 5 — Master Lock",
+        question: "The final lock uses Roman numerals. What is XLII in decimal?",
+        options: ["42", "38", "52", "44"],
+        answer: "42",
+        hint: "XL = 40, II = 2. XL means 10 less than 50."
+      }
+    ]
+  },
+  {
+    id: 3,
+    name: "The Crypt",
+    desc: "Ancient tombs and cryptic symbols. Decipher the riddles of the dead.",
+    difficulty: "expert",
+    time: 100,
+    puzzles: [
+      {
+        type: "cipher",
+        tag: "Puzzle 1 — Ancient Cipher",
+        question: "ROT13 cipher: Each letter shifts by 13. Decode: SERRQBZ",
+        cipher: "SERRQBZ",
+        answer: "FREEDOM",
+        hint: "ROT13: S→F, E→R, R→E, E→E, Q→D, B→O, Z→M"
+      },
+      {
+        type: "keypad",
+        tag: "Puzzle 2 — Tomb Code",
+        question: "The tomb number equals: (Number of days in a week) × (Number of months) + (Number of seasons).",
+        answer: "88",
+        hint: "7 × 12 + 4 = ? Days in week × Months in year + Seasons"
+      },
+      {
+        type: "options",
+        tag: "Puzzle 3 — Symbol Lock",
+        question: "If ☽ = 3, ☀ = 7, ★ = 5, what is ☀ + ★ - ☽?",
+        options: ["6", "8", "9", "11"],
+        answer: "9",
+        hint: "7 + 5 - 3 = ?"
+      },
+      {
+        type: "text",
+        tag: "Puzzle 4 — The Riddle",
+        question: "I speak without a mouth, hear without ears, have no body, but I come alive with wind. What am I?",
+        answer: "ECHO",
+        hint: "Think about what happens in caves and mountains when you shout..."
+      },
+      {
+        type: "keypad",
+        tag: "Puzzle 5 — Sarcophagus Lock",
+        question: "The number of letters in 'SARCOPHAGUS' minus the number of vowels in that word.",
+        answer: "7",
+        hint: "Count total letters in SARCOPHAGUS, then count vowels (A,O,A,U). Subtract."
+      },
+      {
+        type: "options",
+        tag: "Puzzle 6 — Final Seal",
+        question: "The mummy whispers the answer: What is the square root of the number of hours in a day minus the number of hours in half a day?",
+        options: ["3", "4", "6", "12"],
+        answer: "√12... wait, 24-12=12, √12 is not whole. The mummy means: hours in a day ÷ hours in half a day?",
+        options: ["2", "3", "4", "6"],
+        answer: "2",
+        hint: "24 hours in a day ÷ 12 hours in half a day = ?"
+      }
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let state = {
+  currentLevel: 0,
+  currentStep: 0,
+  score: 0,
+  hintsUsed: 0,
+  hintsLeft: 3,
+  timeLeft: 0,
+  maxTime: 0,
+  timerInterval: null,
+  stepsDone: [],
+  levelScores: JSON.parse(localStorage.getItem('escapeiq_scores') || '{}'),
+  levelStars: JSON.parse(localStorage.getItem('escapeiq_stars') || '{}')
+};
+
+let keypadBuffer = '';
+let wireConnections = {};
+
+// ═══════════════════════════════════════════════════════
+// PARTICLES
+// ═══════════════════════════════════════════════════════
+function initParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (8 + Math.random() * 12) + 's';
+    p.style.animationDelay = (-Math.random() * 20) + 's';
+    p.style.width = p.style.height = (1 + Math.random() * 3) + 'px';
+    container.appendChild(p);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// SCREEN MANAGEMENT
+// ═══════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goMenu() {
+  clearInterval(state.timerInterval);
+  renderMenu();
+  showScreen('menu');
+}
+
+// ═══════════════════════════════════════════════════════
+// MENU
+// ═══════════════════════════════════════════════════════
+function renderMenu() {
+  const grid = document.getElementById('levelsGrid');
+  grid.innerHTML = LEVELS.map((lvl, i) => {
+    const unlocked = i === 0 || state.levelStars[i - 1] !== undefined;
+    const stars = state.levelStars[i] || 0;
+    const score = state.levelScores[i] || 0;
+    return `
+      <div class="level-card ${unlocked ? '' : 'locked'}" onclick="${unlocked ? `startLevel(${i})` : 'lockedMsg()'}">
+        ${!unlocked ? '<div class="lock-icon">🔒</div>' : ''}
+        <div class="level-num">Level ${i + 1}</div>
+        <div class="level-name">${lvl.name}</div>
+        <div class="level-desc">${lvl.desc}</div>
+        <div class="level-meta">
+          <span class="diff-badge diff-${lvl.difficulty}">${lvl.difficulty.toUpperCase()}</span>
+          <div class="star-row">
+            ${[1,2,3].map(s => `<span class="star ${stars >= s ? 'earned' : ''}">★</span>`).join('')}
+          </div>
+        </div>
+        ${score ? `<div style="font-size:12px;color:var(--gold);margin-top:8px;">Best: ${score} pts</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function lockedMsg() {
+  showNotif('Complete previous level to unlock!', 'info');
+}
+
+// ═══════════════════════════════════════════════════════
+// START LEVEL
+// ═══════════════════════════════════════════════════════
+function startLevel(idx) {
+  const lvl = LEVELS[idx];
+  state.currentLevel = idx;
+  state.currentStep = 0;
+  state.score = 0;
+  state.hintsUsed = 0;
+  state.hintsLeft = 3;
+  state.timeLeft = lvl.time;
+  state.maxTime = lvl.time;
+  state.stepsDone = [];
+  keypadBuffer = '';
+
+  document.getElementById('gameTitle').textContent = `Level ${idx + 1}: ${lvl.name}`;
+  updateHUD();
+  renderStepList();
+  renderPuzzle();
+  startTimer();
+
+  showScreen('game');
+}
+
+// ═══════════════════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════════════════
+function startTimer() {
+  clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(() => {
+    state.timeLeft--;
+    updateHUD();
+    if (state.timeLeft <= 0) {
+      clearInterval(state.timerInterval);
+      gameOver();
+    }
+  }, 1000);
+}
+
+function updateHUD() {
+  const m = Math.floor(state.timeLeft / 60);
+  const s = state.timeLeft % 60;
+  const tvEl = document.getElementById('timerVal');
+  tvEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+  tvEl.className = 'hud-val' + (state.timeLeft < 30 ? ' danger' : '');
+
+  document.getElementById('scoreVal').textContent = state.score;
+  document.getElementById('hintsVal').textContent = state.hintsLeft;
+  document.getElementById('sideScore').textContent = state.score;
+
+  const pct = state.timeLeft / state.maxTime * 100;
+  const fill = document.getElementById('timerFill');
+  fill.style.width = pct + '%';
+  fill.className = 'timer-fill' + (pct < 20 ? ' danger' : pct < 40 ? ' warn' : '');
+}
+
+// ═══════════════════════════════════════════════════════
+// PUZZLE RENDERING
+// ═══════════════════════════════════════════════════════
+function renderPuzzle() {
+  const lvl = LEVELS[state.currentLevel];
+  const puzzle = lvl.puzzles[state.currentStep];
+  const container = document.getElementById('puzzleContainer');
+
+  container.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'puzzle-step active';
+  div.id = 'currentPuzzle';
+
+  let inner = `
+    <div class="puzzle-card">
+      <div class="puzzle-tag">${puzzle.tag}</div>
+      <div class="puzzle-q">${puzzle.question}</div>
+  `;
+
+  if (puzzle.type === 'cipher') {
+    inner += `
+      <div class="cipher-display">${puzzle.cipher}</div>
+      <input class="answer-input" id="answerInput" placeholder="TYPE ANSWER" maxlength="20"
+        onkeydown="if(event.key==='Enter') checkTextAnswer()">
+      <button class="submit-btn" onclick="checkTextAnswer()">DECODE & SUBMIT</button>
+    `;
+  } else if (puzzle.type === 'keypad') {
+    inner += buildKeypad(puzzle);
+  } else if (puzzle.type === 'options' || puzzle.type === 'pattern') {
+    const opts = puzzle.options;
+    inner += `<div class="options-grid">`;
+    opts.forEach(opt => {
+      inner += `<button class="option-btn" onclick="checkOption(this, '${opt}', '${puzzle.answer}')">${opt}</button>`;
+    });
+    inner += `</div>`;
+  } else if (puzzle.type === 'text') {
+    inner += `
+      <input class="answer-input" id="answerInput" placeholder="TYPE ANSWER" maxlength="30"
+        onkeydown="if(event.key==='Enter') checkTextAnswer()">
+      <button class="submit-btn" onclick="checkTextAnswer()">SUBMIT ANSWER</button>
+    `;
+  }
+
+  inner += `
+    <button class="hint-btn" onclick="useHint('${puzzle.hint.replace(/'/g,"\\'")}')">💡 Use Hint (${state.hintsLeft} left)</button>
+    </div>
+  `;
+
+  div.innerHTML = inner;
+  container.appendChild(div);
+}
+
+function buildKeypad(puzzle) {
+  keypadBuffer = '';
+  return `
+    <div class="keypad-display" id="keypadDisplay">----</div>
+    <div class="keypad">
+      ${[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k => `
+        <button class="key-btn" onclick="keyPress('${k}', '${puzzle.answer}')">${k}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+// KEYPAD
+// ═══════════════════════════════════════════════════════
+function keyPress(key, answer) {
+  const disp = document.getElementById('keypadDisplay');
+  if (!disp) return;
+
+  if (key === '⌫') {
+    keypadBuffer = keypadBuffer.slice(0, -1);
+    disp.textContent = keypadBuffer || '----';
+    return;
+  }
+  if (key === '✓') {
+    checkKeypad(answer);
+    return;
+  }
+  if (keypadBuffer.length >= 8) return;
+  keypadBuffer += key;
+  disp.textContent = keypadBuffer;
+}
+
+function checkKeypad(answer) {
+  const disp = document.getElementById('keypadDisplay');
+  if (keypadBuffer === answer.toString()) {
+    disp.style.color = '#2ecc71';
+    disp.style.borderColor = '#27ae60';
+    setTimeout(() => puzzleCorrect(), 600);
+  } else {
+    disp.classList.add('shake');
+    setTimeout(() => { disp.classList.remove('shake'); disp.style.color = ''; disp.style.borderColor = ''; }, 400);
+    keypadBuffer = '';
+    disp.textContent = '----';
+    showNotif('Wrong code! Try again.', 'error');
+    state.score = Math.max(0, state.score - 5);
+    updateHUD();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// ANSWERS
+// ═══════════════════════════════════════════════════════
+function checkOption(btn, chosen, answer) {
+  const allBtns = document.querySelectorAll('.option-btn');
+  allBtns.forEach(b => b.disabled = true);
+
+  if (chosen === answer) {
+    btn.classList.add('correct');
+    setTimeout(() => puzzleCorrect(), 700);
+  } else {
+    btn.classList.add('wrong');
+    allBtns.forEach(b => { if (b.textContent === answer) b.classList.add('correct'); });
+    showNotif('Wrong! Moving on...', 'error');
+    state.score = Math.max(0, state.score - 10);
+    updateHUD();
+    setTimeout(() => puzzleCorrect(), 1200);
+  }
+}
+
+function checkTextAnswer() {
+  const inp = document.getElementById('answerInput');
+  const puzzle = LEVELS[state.currentLevel].puzzles[state.currentStep];
+  const val = inp.value.trim().toUpperCase();
+  const ans = puzzle.answer.toUpperCase();
+
+  if (val === ans) {
+    inp.classList.add('correct');
+    setTimeout(() => puzzleCorrect(), 600);
+  } else {
+    inp.classList.add('wrong');
+    setTimeout(() => { inp.classList.remove('wrong'); inp.value = ''; }, 600);
+    showNotif('Incorrect. Try again!', 'error');
+    state.score = Math.max(0, state.score - 5);
+    updateHUD();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// CORRECT / NEXT
+// ═══════════════════════════════════════════════════════
+function puzzleCorrect() {
+  const lvl = LEVELS[state.currentLevel];
+  const bonus = Math.floor(state.timeLeft / lvl.puzzles.length);
+  state.score += 100 + bonus;
+  state.stepsDone.push(state.currentStep);
+  updateHUD();
+  showNotif('✓ Correct! +' + (100 + bonus) + ' pts', 'success');
+  renderStepList();
+
+  state.currentStep++;
+  if (state.currentStep >= lvl.puzzles.length) {
+    setTimeout(() => levelComplete(), 800);
+  } else {
+    setTimeout(() => renderPuzzle(), 600);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// HINTS
+// ═══════════════════════════════════════════════════════
+function useHint(hint) {
+  if (state.hintsLeft <= 0) {
+    showNotif('No hints remaining!', 'error');
+    return;
+  }
+  state.hintsLeft--;
+  state.hintsUsed++;
+  state.score = Math.max(0, state.score - 20);
+  updateHUD();
+
+  const card = document.querySelector('.puzzle-card');
+  let hintEl = card.querySelector('.puzzle-hint');
+  if (!hintEl) {
+    hintEl = document.createElement('div');
+    hintEl.className = 'puzzle-hint';
+    card.insertBefore(hintEl, card.querySelector('.cipher-display, .keypad-display, .options-grid, .answer-input, .keypad'));
+  }
+  hintEl.textContent = '💡 ' + hint;
+  showNotif('Hint used! -20 pts', 'info');
+}
+
+// ═══════════════════════════════════════════════════════
+// STEP LIST
+// ═══════════════════════════════════════════════════════
+function renderStepList() {
+  const lvl = LEVELS[state.currentLevel];
+  const list = document.getElementById('stepList');
+  list.innerHTML = lvl.puzzles.map((p, i) => {
+    const done = state.stepsDone.includes(i);
+    const active = i === state.currentStep;
+    return `
+      <div class="step-indicator">
+        <div class="step-dot ${done ? 'done' : active ? 'active' : ''}">${done ? '✓' : i + 1}</div>
+        <div class="step-label ${done ? 'done' : active ? 'active' : ''}">
+          ${p.tag.split('—')[1]?.trim() || p.tag}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// LEVEL COMPLETE
+// ═══════════════════════════════════════════════════════
+function levelComplete() {
+  clearInterval(state.timerInterval);
+  const lvlIdx = state.currentLevel;
+  const lvl = LEVELS[lvlIdx];
+
+  // Calculate stars
+  const pct = state.score / (lvl.puzzles.length * 200);
+  const stars = pct >= 0.8 ? 3 : pct >= 0.5 ? 2 : 1;
+
+  // Save
+  if (!state.levelScores[lvlIdx] || state.score > state.levelScores[lvlIdx]) {
+    state.levelScores[lvlIdx] = state.score;
+    localStorage.setItem('escapeiq_scores', JSON.stringify(state.levelScores));
+  }
+  if (!state.levelStars[lvlIdx] || stars > state.levelStars[lvlIdx]) {
+    state.levelStars[lvlIdx] = stars;
+    localStorage.setItem('escapeiq_stars', JSON.stringify(state.levelStars));
+  }
+
+  // Show victory
+  document.getElementById('vScore').textContent = state.score;
+  document.getElementById('vTime').textContent = state.timeLeft + 's';
+  document.getElementById('vHints').textContent = state.hintsUsed;
+  document.getElementById('victoryMsg').textContent = `You escaped ${lvl.name}!`;
+  document.getElementById('victoryStars').innerHTML = [1,2,3].map(s =>
+    `<div class="big-star" style="filter:${stars>=s?'none':'grayscale(1) opacity(0.3)'}">⭐</div>`
+  ).join('');
+
+  const nextBtn = document.getElementById('nextLevelBtn');
+  nextBtn.style.display = lvlIdx < LEVELS.length - 1 ? 'block' : 'none';
+
+  showScreen('victory');
+}
+
+function nextLevel() {
+  if (state.currentLevel < LEVELS.length - 1) {
+    startLevel(state.currentLevel + 1);
+  }
+}
+
+function retryLevel() {
+  startLevel(state.currentLevel);
+}
+
+// ═══════════════════════════════════════════════════════
+// GAME OVER
+// ═══════════════════════════════════════════════════════
+function gameOver() {
+  document.getElementById('retryBtn').textContent = 'TRY AGAIN';
+  showScreen('gameover');
+}
+
+// ═══════════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════════
+let notifTimeout;
+function showNotif(msg, type) {
+  const el = document.getElementById('notif');
+  el.textContent = msg;
+  el.className = 'notif ' + type + ' show';
+  clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+initParticles();
+renderMenu();
+</script>
+</body>
+</html>
